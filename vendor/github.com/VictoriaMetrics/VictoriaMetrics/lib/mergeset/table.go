@@ -531,6 +531,9 @@ func (tb *Table) MustClose() {
 
 	for _, pw := range fileParts {
 		pw.decRef()
+		if refCount := pw.refCount.Load(); refCount != 0 {
+			logger.Panicf("BUG: unexpected non-zero partWrapper.refCount when closing indexdb table: %d", refCount)
+		}
 	}
 }
 
@@ -635,6 +638,11 @@ func (tb *Table) UpdateMetrics(m *TableMetrics) {
 		m.PartsRefCount += uint64(pw.refCount.Load())
 	}
 	tb.partsLock.Unlock()
+
+	// The dataBlockCache, dataBlockSparseCache, and IndexBlocksCache metrics
+	// are not summed up intentionally because these caches are shared by all
+	// mergeset table instances. I.e. each table instance will report exact same
+	// metrics for this cache.
 
 	m.DataBlocksCacheSize = uint64(ibCache.Len())
 	m.DataBlocksCacheSizeBytes = uint64(ibCache.SizeBytes())
